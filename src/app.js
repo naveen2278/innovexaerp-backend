@@ -40,7 +40,7 @@ export function createApp() {
     .filter(Boolean);
   const trustedOriginPatterns = [
     /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
-    /^https:\/\/([a-z0-9-]+\.)?(web\.app|firebaseapp\.com|vercel\.app|onrender\.com)$/i,
+    /^https:\/\/([a-z0-9-]+\.)?(web\.app|firebaseapp\.com|vercel\.app|netlify\.app|onrender\.com)$/i,
     /^https:\/\/(www\.)?innovexa\.in$/i,
   ];
   app.use(
