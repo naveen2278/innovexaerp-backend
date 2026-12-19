@@ -81,7 +81,7 @@ async function freeBusyPort(port, host) {
 }
 
 async function main() {
-  await freeBusyPort(ENV.port, ENV.host);
+  await freeBusyPort(ENV.port, '127.0.0.1');
 
   const child = spawn(process.execPath, ['--watch', 'src/server.js'], {
     cwd: rootDir,

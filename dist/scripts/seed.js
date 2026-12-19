@@ -241,7 +241,20 @@ const FIELD_DEFINITIONS = [
   },
 ];
 
-export async function runSeed() {
+export async function runSeed({ skipIfSeeded = false } = {}) {
+  if (skipIfSeeded) {
+    const [roleCount, permCount, fieldCount, adminExists] = await Promise.all([
+      Role.countDocuments(),
+      Permission.countDocuments(),
+      CustomField.countDocuments(),
+      User.exists({ username: ENV.seedAdminUsername.toLowerCase() }),
+    ]);
+    if (roleCount >= 3 && permCount >= MODULES.length * ACTIONS.length && fieldCount >= FIELD_DEFINITIONS.length && adminExists) {
+      console.log('[seed] Database already initialized (fast start).');
+      return;
+    }
+  }
+
   await runMigrations();
 
   // 1. Seed 3 Fixed Roles (NO separate Admin role)

@@ -7,7 +7,7 @@ import { startScheduler } from './jobs/scheduler.js';
 function listenWithRetry(app, port, host, retriesLeft = 3) {
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host, () => {
-      console.log(`[databank-erp] API server listening at http://${host}:${port}`);
+      console.log(`[databank-erp] API server listening on port ${port} (${host})`);
       resolve(server);
     });
 
@@ -26,7 +26,7 @@ function listenWithRetry(app, port, host, retriesLeft = 3) {
 
 async function start() {
   await connectDB();
-  await runSeed();
+  await runSeed({ skipIfSeeded: true });
   startScheduler();
 
   const app = createApp();
