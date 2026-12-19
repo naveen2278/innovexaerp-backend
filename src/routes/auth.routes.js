@@ -41,17 +41,13 @@ const changePasswordSchema = z.object({
     .max(128, 'Password too long'),
 });
 
-function cookieOptions(maxAge) {
-  return {
-    sameSite: ENV.cookieSameSite,
-    secure: ENV.cookieSecure,
-    path: '/',
-    ...(maxAge !== undefined ? { maxAge } : {}),
-  };
-}
-
 function setSessionCookies(res, rawSid, csrfToken, maxAge) {
-  const base = cookieOptions(maxAge);
+  const base = {
+    sameSite: 'lax',
+    secure: ENV.isProd,
+    path: '/',
+    maxAge,
+  };
   res.cookie(SESSION_COOKIE, rawSid, { ...base, httpOnly: true });
   res.cookie(CSRF_COOKIE, csrfToken, { ...base, httpOnly: false });
 }
@@ -181,9 +177,8 @@ router.post(
     req.session.revokedAt = new Date();
     await req.session.save();
     if (req.headers['x-tab-session'] !== '1') {
-      const clearOpts = cookieOptions();
-      res.clearCookie(SESSION_COOKIE, { ...clearOpts, httpOnly: true });
-      res.clearCookie(CSRF_COOKIE, { ...clearOpts, httpOnly: false });
+      res.clearCookie(SESSION_COOKIE, { path: '/' });
+      res.clearCookie(CSRF_COOKIE, { path: '/' });
     }
     await logActivity({ req, action: 'LOGOUT', module: 'auth', recordId: req.user._id, description: 'User logged out' });
     return ok(res, { loggedOut: true });

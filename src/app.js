@@ -36,7 +36,7 @@ export function createApp() {
   );
   const allowedOrigins = String(ENV.corsOrigin || '')
     .split(',')
-    .map((s) => s.trim().replace(/\/+$/, ''))
+    .map((s) => s.trim())
     .filter(Boolean);
   app.use(
     cors({
@@ -82,13 +82,12 @@ export function createApp() {
   app.get('/', (_req, res) =>
     ok(res, {
       ...getHealthPayload(),
-      message: `DATA BANK ERP API server is running. Open the frontend at ${ENV.appUrl}/erp`,
+      message: 'DATA BANK ERP API server is running. Open the frontend at http://localhost:55764/erp',
       healthEndpoint: '/api/health',
     })
   );
 
   app.get('/api/health', (_req, res) => ok(res, getHealthPayload()));
-  app.get('/healthz', (_req, res) => ok(res, getHealthPayload()));
 
   // Mount all REST API modules (Section 19)
   app.use('/api/auth', authRoutes);

@@ -2,11 +2,18 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { connectDB, disconnectDB } from '../src/config/db.js';
+import { ENV } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
 import { runSeed } from '../src/scripts/seed.js';
 import { Company, Employee, Token, Client, Reference } from '../src/models/index.js';
 
-const TEST_URI = 'mongodb://127.0.0.1:27017/innovexaerp_test';
+function getAtlasTestUri() {
+  const parsed = new URL(ENV.mongoUri);
+  parsed.pathname = '/innovexaerp_test';
+  return parsed.toString();
+}
+
+const TEST_URI = process.env.TEST_MONGODB_URI || getAtlasTestUri();
 let server;
 let baseUrl;
 
@@ -55,6 +62,9 @@ before(async () => {
 
 after(async () => {
   if (server) await new Promise((r) => server.close(r));
+  if (mongoose.connection.readyState === 1) {
+    await mongoose.connection.db.dropDatabase();
+  }
   await disconnectDB();
 });
 

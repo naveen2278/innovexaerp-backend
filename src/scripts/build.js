@@ -27,7 +27,7 @@ async function main() {
     execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
   }
 
-  // Rebuild erp-backend/dist from src/
+  // Rebuild backend/dist from src/
   fs.rmSync(distDir, { recursive: true, force: true });
   fs.mkdirSync(distDir, { recursive: true });
   fs.cpSync(srcDir, distDir, { recursive: true });
@@ -42,7 +42,7 @@ async function main() {
   await import(pathToFileURL(path.join(distDir, 'models', 'index.js')).href);
   await import(pathToFileURL(path.join(distDir, 'app.js')).href);
 
-  console.log(`[build] Verified ${distFiles.length} modules and generated erp-backend/dist/.`);
+  console.log(`[build] Verified ${distFiles.length} modules and generated backend/dist/.`);
 }
 
 main().catch((err) => {
