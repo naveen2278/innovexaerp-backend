@@ -14,14 +14,27 @@ export async function nextSequence(key, extra = {}, session = null) {
 export async function syncTableMaxSequence(prefix) {
   try {
     let code = null;
+    const numericSort = { locale: 'en_US', numericOrdering: true };
     if (prefix === 'DB') {
-      const top = await Company.findOne({ dataCode: /^DB-/ }).sort({ dataCode: -1 }).select('dataCode').lean();
+      const top = await Company.findOne({ dataCode: /^DB-/ })
+        .collation(numericSort)
+        .sort({ dataCode: -1 })
+        .select('dataCode')
+        .lean();
       code = top?.dataCode;
     } else if (prefix === 'EMP') {
-      const top = await Employee.findOne({ employeeCode: /^EMP-/ }).sort({ employeeCode: -1 }).select('employeeCode').lean();
+      const top = await Employee.findOne({ employeeCode: /^EMP-/ })
+        .collation(numericSort)
+        .sort({ employeeCode: -1 })
+        .select('employeeCode')
+        .lean();
       code = top?.employeeCode;
     } else if (prefix === 'CLI') {
-      const top = await Client.findOne({ clientCode: /^CLI-/ }).sort({ clientCode: -1 }).select('clientCode').lean();
+      const top = await Client.findOne({ clientCode: /^CLI-/ })
+        .collation(numericSort)
+        .sort({ clientCode: -1 })
+        .select('clientCode')
+        .lean();
       code = top?.clientCode;
     }
 

@@ -23,6 +23,12 @@ import { logActivity, notifySuperAdmins } from '../utils/audit.js';
 const router = Router();
 router.use(requireAuth, requireCsrf);
 
+function assertClientAccess(req, client) {
+  if (req.user.role !== ROLES.SUPER_ADMIN && String(client.assignedEmployeeId) !== String(req.employee._id)) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only modify your own assigned clients');
+  }
+}
+
 const clientSchema = z.object({
   clientName: z.string().trim().min(2, 'Client name is required'),
   companyName: z.string().trim().min(2, 'Company name is required'),
@@ -404,9 +410,7 @@ router.patch(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
-    if (req.user.role !== ROLES.SUPER_ADMIN && String(client.assignedEmployeeId) !== String(req.employee._id)) {
-      throw new AppError(403, 'FORBIDDEN', 'You can only edit your own assigned clients');
-    }
+    assertClientAccess(req, client);
 
     const body = parseZod(clientSchema.partial(), req.body);
     const prevCategory = client.category;
@@ -455,6 +459,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
     const body = parseZod(projectScopeSchema, req.body);
 
     const project = await ClientProject.create({
@@ -491,6 +496,10 @@ router.patch(
   '/:id/projects/:projectId',
   requirePermission('clients', 'edit'),
   asyncHandler(async (req, res) => {
+    const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
+    if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
+
     const project = await ClientProject.findOne({ _id: req.params.projectId, clientId: req.params.id });
     if (!project) throw new AppError(404, 'NOT_FOUND', 'Project scope not found');
     const body = parseZod(projectScopeSchema.partial(), req.body);
@@ -522,6 +531,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
 
     const schema = z.object({
       scheduledDate: z.string().min(1, 'Follow-up date is required'),
@@ -600,8 +610,12 @@ router.patch(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
 
-    const fu = await ClientFollowup.findOne({ _id: req.params.followupId });
+    const fu = await ClientFollowup.findOne({
+      _id: req.params.followupId,
+      $or: [{ clientId: client._id }, ...(client.sourceCompanyId ? [{ companyId: client.sourceCompanyId }] : [])],
+    });
     if (!fu) throw new AppError(404, 'NOT_FOUND', 'Follow-up not found');
 
     const schema = z.object({
@@ -641,6 +655,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
 
     const prevCategory = client.category;
     client.category = 'CONFIRMED';
@@ -684,6 +699,7 @@ router.delete(
   asyncHandler(async (req, res) => {
     const client = await Client.findOne({ _id: req.params.id, deletedAt: null });
     if (!client) throw new AppError(404, 'NOT_FOUND', 'Client not found');
+    assertClientAccess(req, client);
 
     const reason = (req.body?.reason || req.query?.reason || 'Moved to Trash').trim();
     const deletedByName = req.employee?.fullName || req.user.username || 'Super Admin';

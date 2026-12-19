@@ -218,7 +218,7 @@ router.delete(
     }
 
     // Check usage across key collections before allowing delete
-    const inUse = await Promise.any([
+    const usageChecks = await Promise.all([
       Company.exists({
         $or: [
           { industry: opt.code },
@@ -231,7 +231,8 @@ router.delete(
       MarketingActivity.exists({ statusCode: opt.code }),
       Client.exists({ $or: [{ statusCode: opt.code }, { projectType: opt.code }] }),
       Reference.exists({ statusCode: opt.code }),
-    ]).catch(() => null);
+    ]);
+    const inUse = usageChecks.some(Boolean);
 
     if (inUse) {
       throw new AppError(

@@ -21,7 +21,7 @@ import { ENV } from '../config/env.js';
 import { withTransaction } from '../config/db.js';
 import { requireAuth, requireCsrf, requirePermission, requireRole } from '../middleware/auth.middleware.js';
 import { AppError, asyncHandler, ok, parseZod } from '../utils/response.js';
-import { nextCode, previewNextCode } from '../utils/sequences.js';
+import { nextCode, nextSequence, previewNextCode, syncTableMaxSequence } from '../utils/sequences.js';
 import {
   extractPhoneNumbers,
   normalizeCompanyName,
@@ -697,37 +697,32 @@ router.post(
       duplicateCandidates: duplicateRows.slice(0, 100),
     });
 
-    await withTransaction(async (session) => {
-      for (const item of validRows) {
-        try {
-          const dataCode = await nextCode('DB', 4, session);
-          await Company.create(
-            [
-              {
-                ...item.record,
-                dataCode,
-                normalizedName: item.normName,
-                normalizedPhone: item.normPhone,
-                email: item.normEmail,
-                websiteDomain: item.normDomain,
-                createdBy: req.user._id,
-                updatedBy: req.user._id,
-                importBatchId: batch._id,
-              },
-            ],
-            session ? { session } : {}
-          );
-          importedCount++;
-        } catch (err) {
-          failedCount++;
-          failedRows.push({
-            rowNumber: item.rowNumber,
-            rawRow: item.record,
-            reason: err.message || 'Database save failed',
-          });
-        }
+    await syncTableMaxSequence('DB');
+    for (const item of validRows) {
+      try {
+        const serial = await nextSequence('CODE-DB');
+        const dataCode = `DB-${String(serial).padStart(4, '0')}`;
+        await Company.create({
+          ...item.record,
+          dataCode,
+          normalizedName: item.normName,
+          normalizedPhone: item.normPhone,
+          email: item.normEmail,
+          websiteDomain: item.normDomain,
+          createdBy: req.user._id,
+          updatedBy: req.user._id,
+          importBatchId: batch._id,
+        });
+        importedCount++;
+      } catch (err) {
+        failedCount++;
+        failedRows.push({
+          rowNumber: item.rowNumber,
+          rawRow: item.record,
+          reason: err.message || 'Database save failed',
+        });
       }
-    });
+    }
 
     const errorDocs = [
       ...invalidRows.map((r) => ({ batchId: batch._id, rowNumber: r.rowNumber, rawRow: r.rawRow, reason: r.reason, errorType: 'INVALID' })),
@@ -882,7 +877,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const filter = { deletedAt: null };
     const scopedIds = await getScopedCompanyIds(req);
-    if (scopedIds !== null) filter._id = { $in: scopedIds };
+    if (scopedIds !== null) {
+      filter.$or = [{ _id: { $in: scopedIds } }, { createdBy: req.user._id }];
+    }
     if (req.query.source) filter.dataSource = req.query.source;
     if (req.query.industry) filter.industry = req.query.industry;
     if (req.query.status) filter.currentStatus = req.query.status;

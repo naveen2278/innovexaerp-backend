@@ -37,6 +37,6 @@ export const ENV = {
   appUrl: (process.env.APP_URL || 'http://localhost:55764').replace(/\/+$/, ''),
   smtpHost: process.env.SMTP_HOST || 'smtp.gmail.com',
   smtpPort: Number(process.env.SMTP_PORT || 465),
-  smtpUser: 'innovexa.in@gmail.com',
+  smtpUser: (process.env.SMTP_USER || 'innovexa.in@gmail.com').trim(),
   smtpPass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''),
 };

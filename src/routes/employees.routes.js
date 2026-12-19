@@ -23,7 +23,7 @@ import { ENV } from '../config/env.js';
 import { withTransaction } from '../config/db.js';
 import { requireAuth, requireCsrf, requireRole } from '../middleware/auth.middleware.js';
 import { AppError, asyncHandler, ok, parseZod } from '../utils/response.js';
-import { nextCode, nextSequence } from '../utils/sequences.js';
+import { nextSequence, syncTableMaxSequence } from '../utils/sequences.js';
 import { parsePagination } from '../utils/normalize.js';
 import { logActivity } from '../utils/audit.js';
 import { sendEmployeeWelcomeEmail } from '../utils/mailer.js';
@@ -86,8 +86,9 @@ router.get(
   '/next-defaults',
   requireRole(ROLES.SUPER_ADMIN),
   asyncHandler(async (_req, res) => {
+    const tableMax = await syncTableMaxSequence('EMP');
     const seq = await TokenSequence.findOne({ key: 'CODE-EMP' }).lean();
-    const nextNum = (seq?.lastSerial || 0) + 1;
+    const nextNum = Math.max(seq?.lastSerial || 0, tableMax) + 1;
     return ok(res, {
       nextSerial: nextNum,
       nextEmployeeCode: `EMP-${String(nextNum).padStart(4, '0')}`,
@@ -182,6 +183,7 @@ router.post(
     const dept = body.departmentCode ? await Department.findOne({ code: body.departmentCode }).lean() : null;
     const desig = body.designationCode ? await Designation.findOne({ code: body.designationCode }).lean() : null;
 
+    await syncTableMaxSequence('EMP');
     const created = await withTransaction(async (session) => {
       const serial = await nextSequence('CODE-EMP', {}, session);
       const employeeCode = `EMP-${String(serial).padStart(4, '0')}`;

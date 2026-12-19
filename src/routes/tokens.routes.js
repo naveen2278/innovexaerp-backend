@@ -480,15 +480,17 @@ router.post(
 
     const rolePath = token.roleType === ROLES.TELECALLING ? 'telecalling' : 'marketing';
     await Promise.all([
-      notifyUser({
-        userId: oldAssign.employeeId.userId,
-        type: 'TOKEN_REASSIGNED_FROM',
-        title: `Token Reassigned: ${token.tokenNo}`,
-        message: `Token ${token.tokenNo} has been reassigned to ${newEmployee.fullName}. Reason: ${body.reason}`,
-        link: `/erp/${rolePath}/tokens`,
-        module: 'tokens',
-        recordId: token._id,
-      }),
+      oldAssign.employeeId?.userId
+        ? notifyUser({
+            userId: oldAssign.employeeId.userId,
+            type: 'TOKEN_REASSIGNED_FROM',
+            title: `Token Reassigned: ${token.tokenNo}`,
+            message: `Token ${token.tokenNo} has been reassigned to ${newEmployee.fullName}. Reason: ${body.reason}`,
+            link: `/erp/${rolePath}/tokens`,
+            module: 'tokens',
+            recordId: token._id,
+          })
+        : Promise.resolve(),
       notifyUser({
         userId: newEmployee.userId,
         type: 'TOKEN_REASSIGNED_TO',
@@ -505,8 +507,8 @@ router.post(
       action: 'REASSIGN',
       module: 'tokens',
       recordId: token._id,
-      description: `Reassigned ${token.tokenNo} from ${oldAssign.employeeId.fullName} to ${newEmployee.fullName}`,
-      oldValue: { employee: oldAssign.employeeId.employeeCode },
+      description: `Reassigned ${token.tokenNo} from ${oldAssign.employeeId?.fullName || 'Previous Employee'} to ${newEmployee.fullName}`,
+      oldValue: { employee: oldAssign.employeeId?.employeeCode || '' },
       newValue: { employee: newEmployee.employeeCode, reason: body.reason },
     });
 
