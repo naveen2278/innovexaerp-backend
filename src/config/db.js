@@ -4,6 +4,11 @@ import { ENV } from './env.js';
 let supportsTransactions = false;
 
 export async function connectDB(uri = ENV.mongoUri) {
+  if (!uri) {
+    throw new Error(
+      'MONGODB_URI is not set. Add MONGODB_URI (your MongoDB Atlas connection string) in Render -> Environment Variables.'
+    );
+  }
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }

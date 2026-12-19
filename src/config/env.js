@@ -8,6 +8,14 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
 const cookieSecure =
   process.env.COOKIE_SECURE !== undefined ? process.env.COOKIE_SECURE === 'true' : isProd;
+const rawMongoUri = (
+  process.env.MONGODB_URI ||
+  process.env.MONGO_URI ||
+  process.env.DATABASE_URL ||
+  ''
+)
+  .trim()
+  .replace(/^["']|["']$/g, '');
 
 export const ENV = {
   port: Number(process.env.PORT || process.env.ERP_PORT || 4000),
@@ -16,7 +24,7 @@ export const ENV = {
   isProd,
   cookieSecure,
   cookieSameSite: process.env.COOKIE_SAMESITE || (cookieSecure ? 'none' : 'lax'),
-  mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/innovexaerp',
+  mongoUri: rawMongoUri || (process.env.RENDER ? '' : 'mongodb://127.0.0.1:27017/innovexaerp'),
   sessionSecret: process.env.SESSION_SECRET || 'databank-dev-secret-change-in-prod',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:55764',
   seedAdminUsername: process.env.SEED_ADMIN_USERNAME || 'admin',
