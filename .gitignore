@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+storage/uploads/avatars/*
+storage/uploads/imports/*
+npm-debug.log*

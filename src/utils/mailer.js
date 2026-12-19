@@ -1,0 +1,143 @@
+import nodemailer from 'nodemailer';
+import { ENV } from '../config/env.js';
+
+export const FIXED_SENDER_EMAIL = 'innovexa.in@gmail.com';
+
+function escapeHtml(s = '') {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function buildWelcomeEmailContent({
+  fullName,
+  employeeCode,
+  username,
+  temporaryPassword,
+  role,
+  departmentCode,
+  designationCode,
+  dateOfJoining,
+  email,
+}) {
+  const loginUrl = `${ENV.appUrl}/erp/login`;
+  const roleLabel = role === 'TELECALLING' ? 'Telecalling Employee' : 'Marketing Employee';
+  const joinedStr = dateOfJoining
+    ? new Date(dateOfJoining).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const subject = `Welcome to DATA BANK (Innovexa) — Your Employee Account (${employeeCode})`;
+
+  const text = [
+    `Dear ${fullName},`,
+    '',
+    `Welcome to Innovexa! Your DATA BANK ERP employee account has been created.`,
+    '',
+    `Account Details:`,
+    `- Employee ID: ${employeeCode}`,
+    `- Role: ${roleLabel}`,
+    ...(departmentCode ? [`- Department: ${departmentCode.replace(/_/g, ' ')}`] : []),
+    ...(designationCode ? [`- Designation: ${designationCode.replace(/_/g, ' ')}`] : []),
+    `- Date of Joining: ${joinedStr}`,
+    '',
+    `Login Credentials:`,
+    `- Portal URL: ${loginUrl}`,
+    `- Username: ${username}`,
+    `- Default Password: ${temporaryPassword}`,
+    '',
+    `For your security, please update your default password after your first login (or from your Profile page).`,
+    '',
+    `Best regards,`,
+    `Innovexa — DATA BANK Administration`,
+    `${FIXED_SENDER_EMAIL}`,
+  ].join('\n');
+
+  const html = `
+  <div style="font-family:Poppins,Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:14px;color:#0f172a;">
+    <div style="background:linear-gradient(135deg,#1e3a8a,#7c3aed);padding:22px 24px;border-radius:12px;color:#ffffff;">
+      <h2 style="margin:0;font-size:20px;letter-spacing:.03em;">DATA BANK — Innovexa</h2>
+      <p style="margin:4px 0 0;font-size:13px;opacity:.9;">Employee Onboarding &amp; Portal Credentials</p>
+    </div>
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px;margin-top:16px;">
+      <p style="margin:0 0 12px;font-size:15px;">Dear <strong>${escapeHtml(fullName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">
+        Welcome to <strong>Innovexa</strong>! Your employee account on the <strong>DATA BANK</strong> management portal is ready.
+      </p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:18px;">
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;">Employee ID</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeHtml(employeeCode)}</td></tr>
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Role</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">${escapeHtml(roleLabel)}</td></tr>
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Date of Joining</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;">${escapeHtml(joinedStr)}</td></tr>
+      </table>
+      <div style="background:#f1f5f9;border-left:4px solid #7c3aed;border-radius:8px;padding:14px 16px;margin-bottom:18px;">
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:8px;">Your Login Credentials</div>
+        <div style="font-size:14px;margin-bottom:5px;"><strong>Portal URL:</strong> <a href="${escapeHtml(loginUrl)}" style="color:#2563eb;">${escapeHtml(loginUrl)}</a></div>
+        <div style="font-size:14px;margin-bottom:5px;"><strong>Username:</strong> <code>${escapeHtml(username)}</code></div>
+        <div style="font-size:14px;"><strong>Default Password:</strong> <code>${escapeHtml(temporaryPassword)}</code></div>
+      </div>
+      <p style="margin:0 0 18px;font-size:13px;color:#475569;">
+        Please change your default password after logging in for the first time.
+      </p>
+      <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:11px 22px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">
+        Sign In to DATA BANK
+      </a>
+    </div>
+    <p style="margin:14px 0 0;font-size:12px;color:#64748b;text-align:center;">
+      Sent from ${FIXED_SENDER_EMAIL} · Innovexa DATA BANK ERP
+    </p>
+  </div>`;
+
+  const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+
+  return { from: FIXED_SENDER_EMAIL, to: email, subject, text, html, mailtoUrl, gmailUrl };
+}
+
+export async function sendEmployeeWelcomeEmail(payload) {
+  const emailData = buildWelcomeEmailContent(payload);
+
+  if (!ENV.smtpPass) {
+    return {
+      sent: false,
+      mode: 'smtp_not_configured',
+      message: 'Employee saved. Add your Gmail App Password (SMTP_PASS) in erp-backend/.env to send emails automatically from innovexa.in@gmail.com.',
+      ...emailData,
+    };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: ENV.smtpHost,
+      port: ENV.smtpPort,
+      secure: ENV.smtpPort === 465,
+      auth: {
+        user: FIXED_SENDER_EMAIL,
+        pass: ENV.smtpPass,
+      },
+    });
+
+    const info = await transporter.sendMail({
+      from: `"Innovexa DATA BANK" <${FIXED_SENDER_EMAIL}>`,
+      to: emailData.to,
+      subject: emailData.subject,
+      text: emailData.text,
+      html: emailData.html,
+    });
+
+    return {
+      sent: true,
+      mode: 'smtp',
+      messageId: info.messageId,
+      message: `Welcome email sent from ${FIXED_SENDER_EMAIL} to ${emailData.to}.`,
+      ...emailData,
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      mode: 'smtp_error',
+      message: `Employee saved, but email delivery failed: ${err.message}`,
+      ...emailData,
+    };
+  }
+}
