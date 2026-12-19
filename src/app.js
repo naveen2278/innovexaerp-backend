@@ -34,13 +34,28 @@ export function createApp() {
       contentSecurityPolicy: false,
     })
   );
-  const allowedOrigins = String(ENV.corsOrigin || '')
+  const configuredOrigins = String(ENV.corsOrigin || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+  const trustedOriginPatterns = [
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+    /^https:\/\/([a-z0-9-]+\.)?(web\.app|firebaseapp\.com|vercel\.app|onrender\.com)$/i,
+    /^https:\/\/(www\.)?innovexa\.in$/i,
+  ];
   app.use(
     cors({
-      origin: allowedOrigins.length > 1 ? allowedOrigins : allowedOrigins[0] || true,
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        if (
+          configuredOrigins.includes('*') ||
+          configuredOrigins.includes(origin) ||
+          trustedOriginPatterns.some((re) => re.test(origin))
+        ) {
+          return callback(null, true);
+        }
+        return callback(new Error(`CORS origin not allowed: ${origin}`));
+      },
       credentials: true,
     })
   );
