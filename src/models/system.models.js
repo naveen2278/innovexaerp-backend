@@ -92,6 +92,7 @@ const jobRequestSchema = new Schema(
     country: { type: String, default: 'India' },
     state: { type: String, default: '' },
     district: { type: String, default: '' },
+    postalCode: { type: String, default: '' },
     city: { type: String, default: '' },
     address: { type: String, default: '' },
     skills: { type: String, default: '' },

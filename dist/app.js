@@ -24,6 +24,7 @@ import reportRoutes from './routes/reports.routes.js';
 import systemRoutes from './routes/system.routes.js';
 import trashRoutes from './routes/trash.routes.js';
 import jobRequestRoutes from './routes/jobRequests.routes.js';
+import locationRoutes from './routes/locations.routes.js';
 
 export function createApp() {
   const app = express();
@@ -108,6 +109,7 @@ export function createApp() {
   // Mount all REST API modules (Section 19)
   app.use('/api/auth', authRoutes);
   app.use('/api/job-requests', jobRequestRoutes);
+  app.use('/api/locations', locationRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/employees', employeeRoutes);
   app.use('/api', roleRoutes);

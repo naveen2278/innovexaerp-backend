@@ -309,11 +309,18 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
       country: 'India',
       state: 'Tamil Nadu',
       district: 'Chennai',
+      postalCode: '600020',
       city: 'Adyar',
       skills: 'Excel, Fast Typing',
     });
     assert.equal(regRes.status, 201);
     assert.match(regRes.data.data.jobRequest.requestCode, /^JR-\d{4}$/);
+    assert.equal(regRes.data.data.jobRequest.postalCode, '600020');
+
+    const pinRes = await pub.req('GET', '/api/locations/pincode/600020');
+    assert.equal(pinRes.status, 200);
+    assert.equal(pinRes.data.data.state, 'Tamil Nadu');
+    assert.equal(pinRes.data.data.district, 'Chennai');
 
     const listRes = await admin.req('GET', '/api/job-requests');
     assert.equal(listRes.status, 200);

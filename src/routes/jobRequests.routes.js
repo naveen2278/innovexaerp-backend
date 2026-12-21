@@ -22,6 +22,7 @@ const registerSchema = z.object({
   country: z.string().trim().optional().default('India'),
   state: z.string().trim().optional().default(''),
   district: z.string().trim().optional().default(''),
+  postalCode: z.string().trim().optional().default(''),
   city: z.string().trim().optional().default(''),
   address: z.string().trim().optional().default(''),
   skills: z.string().trim().optional().default(''),
