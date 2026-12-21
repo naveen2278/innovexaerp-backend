@@ -296,4 +296,35 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
       newPassword: 'admin123',
     });
   });
+
+  test('5. Public Data Entry registration creates Job Request for Super Admin review', async () => {
+    const pub = new ApiClient();
+    const regRes = await pub.req('POST', '/api/job-requests/register', {
+      fullName: 'Arun DataEntry',
+      mobile: '9876501234',
+      email: 'arun.de@example.com',
+      preferredRole: 'TELECALLING',
+      qualification: 'B.Sc',
+      experience: '1 Year',
+      country: 'India',
+      state: 'Tamil Nadu',
+      district: 'Chennai',
+      city: 'Adyar',
+      skills: 'Excel, Fast Typing',
+    });
+    assert.equal(regRes.status, 201);
+    assert.match(regRes.data.data.jobRequest.requestCode, /^JR-\d{4}$/);
+
+    const listRes = await admin.req('GET', '/api/job-requests');
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.data.data.length, 1);
+    const reqId = listRes.data.data[0].id;
+
+    const patchRes = await admin.req('PATCH', `/api/job-requests/${reqId}`, {
+      status: 'APPROVED',
+      adminRemarks: 'Selected for data entry',
+    });
+    assert.equal(patchRes.status, 200);
+    assert.equal(patchRes.data.data.jobRequest.status, 'APPROVED');
+  });
 });

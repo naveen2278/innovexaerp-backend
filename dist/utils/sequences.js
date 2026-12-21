@@ -1,4 +1,4 @@
-import { Client, Company, Employee, TokenSequence } from '../models/index.js';
+import { Client, Company, Employee, JobRequest, TokenSequence } from '../models/index.js';
 
 export async function nextSequence(key, extra = {}, session = null) {
   const opts = { upsert: true, new: true, setDefaultsOnInsert: true };
@@ -36,6 +36,13 @@ export async function syncTableMaxSequence(prefix) {
         .select('clientCode')
         .lean();
       code = top?.clientCode;
+    } else if (prefix === 'JR') {
+      const top = await JobRequest.findOne({ requestCode: /^JR-/ })
+        .collation(numericSort)
+        .sort({ requestCode: -1 })
+        .select('requestCode')
+        .lean();
+      code = top?.requestCode;
     }
 
     if (code) {

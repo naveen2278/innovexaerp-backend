@@ -77,8 +77,37 @@ const removedLogSchema = new Schema(
 );
 removedLogSchema.index({ createdAt: -1 });
 
+const jobRequestSchema = new Schema(
+  {
+    requestCode: { type: String, required: true, unique: true, index: true },
+    registrationType: { type: String, default: 'DATA_ENTRY_NEW_REGISTRATION', index: true },
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true, index: true },
+    mobile: { type: String, required: true, trim: true, index: true },
+    alternativeMobile: { type: String, default: '' },
+    gender: { type: String, default: '' },
+    qualification: { type: String, default: '' },
+    experience: { type: String, default: '' },
+    preferredRole: { type: String, enum: ['TELECALLING', 'MARKETING'], default: 'TELECALLING' },
+    country: { type: String, default: 'India' },
+    state: { type: String, default: '' },
+    district: { type: String, default: '' },
+    city: { type: String, default: '' },
+    address: { type: String, default: '' },
+    skills: { type: String, default: '' },
+    notes: { type: String, default: '' },
+    status: { type: String, enum: ['PENDING', 'REVIEWED', 'APPROVED', 'REJECTED'], default: 'PENDING', index: true },
+    adminRemarks: { type: String, default: '' },
+    reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    reviewedAt: { type: Date, default: null },
+  },
+  { timestamps: true, collection: 'job_requests' }
+);
+jobRequestSchema.index({ createdAt: -1 });
+
 export const Notification = mongoose.model('Notification', notificationSchema);
 export const ActivityLog = mongoose.model('ActivityLog', activityLogSchema);
 export const Attachment = mongoose.model('Attachment', attachmentSchema);
 export const ApplicationSetting = mongoose.model('ApplicationSetting', applicationSettingSchema);
 export const RemovedLog = mongoose.model('RemovedLog', removedLogSchema);
+export const JobRequest = mongoose.model('JobRequest', jobRequestSchema);
