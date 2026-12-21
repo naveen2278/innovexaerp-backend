@@ -6,6 +6,7 @@ export const ROLES = Object.freeze({
   SUPER_ADMIN: 'SUPER_ADMIN',
   TELECALLING: 'TELECALLING',
   MARKETING: 'MARKETING',
+  DATA_ENTRY: 'DATA_ENTRY',
 });
 
 const userSchema = new Schema(
@@ -42,7 +43,7 @@ const employeeSchema = new Schema(
     designationId: { type: Schema.Types.ObjectId, ref: 'Designation', default: null },
     departmentCode: { type: String, default: '' },
     designationCode: { type: String, default: '' },
-    role: { type: String, required: true, enum: [ROLES.TELECALLING, ROLES.MARKETING], index: true },
+    role: { type: String, required: true, enum: [ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY], index: true },
     dateOfJoining: { type: Date, default: Date.now },
     address: { type: String, default: '' },
     city: { type: String, default: '' },

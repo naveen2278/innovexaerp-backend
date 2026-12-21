@@ -333,5 +333,22 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
     });
     assert.equal(patchRes.status, 200);
     assert.equal(patchRes.data.data.jobRequest.status, 'APPROVED');
+
+    const rolesRes = await admin.req('GET', '/api/roles');
+    assert.equal(rolesRes.status, 200);
+    assert.ok(rolesRes.data.data.some((r) => r.code === 'DATA_ENTRY'));
+
+    const deEmpRes = await admin.req('POST', '/api/employees', {
+      fullName: 'Data Entry One',
+      username: 'de1',
+      temporaryPassword: 'TempPassword1',
+      email: 'de1@innovexa.in',
+      mobile: '9876543219',
+      role: 'DATA_ENTRY',
+      departmentCode: 'DATA_ENTRY',
+      designationCode: 'DATA_ENTRY_EXEC',
+    });
+    assert.equal(deEmpRes.status, 201);
+    assert.equal(deEmpRes.data.data.role, 'DATA_ENTRY');
   });
 });

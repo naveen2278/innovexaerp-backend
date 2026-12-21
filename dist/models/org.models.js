@@ -17,7 +17,7 @@ const designationSchema = new Schema(
     code: { type: String, required: true, unique: true, trim: true },
     name: { type: String, required: true, trim: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
-    roleCategory: { type: String, enum: ['TELECALLING', 'MARKETING', 'BOTH'], default: 'BOTH' },
+    roleCategory: { type: String, enum: ['TELECALLING', 'MARKETING', 'DATA_ENTRY', 'BOTH'], default: 'BOTH' },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true, collection: 'designations' }

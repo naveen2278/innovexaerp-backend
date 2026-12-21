@@ -67,7 +67,7 @@ const createEmployeeSchema = z.object({
   dateOfBirth: z.string().optional().nullable(),
   departmentCode: z.string().trim().optional().default(''),
   designationCode: z.string().trim().optional().default(''),
-  role: z.enum([ROLES.TELECALLING, ROLES.MARKETING]),
+  role: z.enum([ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY]),
   dateOfJoining: z.string().optional().nullable(),
   address: z.string().trim().optional().default(''),
   city: z.string().trim().optional().default(''),
@@ -103,7 +103,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip } = parsePagination(req.query);
     const filter = { deletedAt: null };
-    if (req.query.role && [ROLES.TELECALLING, ROLES.MARKETING].includes(req.query.role)) {
+    if (req.query.role && [ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY].includes(req.query.role)) {
       filter.role = req.query.role;
     }
     if (req.query.status && ['ACTIVE', 'INACTIVE'].includes(req.query.status)) {
@@ -174,10 +174,22 @@ router.post(
     }
 
     if (!body.departmentCode) {
-      body.departmentCode = body.designationCode === 'BDE' ? 'BUSINESS_DEV' : body.role === ROLES.MARKETING ? 'MARKETING' : 'TELECALLING';
+      body.departmentCode =
+        body.designationCode === 'BDE'
+          ? 'BUSINESS_DEV'
+          : body.role === ROLES.MARKETING
+          ? 'MARKETING'
+          : body.role === ROLES.DATA_ENTRY
+          ? 'DATA_ENTRY'
+          : 'TELECALLING';
     }
     if (!body.designationCode) {
-      body.designationCode = body.role === ROLES.MARKETING ? 'MARKETING_EXEC' : 'TELECALLING_EXEC';
+      body.designationCode =
+        body.role === ROLES.MARKETING
+          ? 'MARKETING_EXEC'
+          : body.role === ROLES.DATA_ENTRY
+          ? 'DATA_ENTRY_EXEC'
+          : 'TELECALLING_EXEC';
     }
 
     const dept = body.departmentCode ? await Department.findOne({ code: body.departmentCode }).lean() : null;

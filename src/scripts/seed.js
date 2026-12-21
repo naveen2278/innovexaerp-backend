@@ -63,6 +63,15 @@ const DEFAULT_MATRIX = {
     activity_logs: ['view'],
     settings: ['view', 'edit'],
   },
+  DATA_ENTRY: {
+    dashboard: ['view'],
+    databank: ['view', 'create', 'edit', 'import', 'export'],
+    references: ['view', 'create'],
+    reports: ['view', 'export'],
+    notifications: ['view', 'edit'],
+    activity_logs: ['view'],
+    settings: ['view', 'edit'],
+  },
 };
 
 const FIELD_DEFINITIONS = [
@@ -113,7 +122,8 @@ const FIELD_DEFINITIONS = [
     options: [
       ['TELECALLING', 'Telecalling', '#3b82f6', true],
       ['MARKETING', 'Marketing', '#8b5cf6', true],
-      ['BUSINESS_DEV', 'Business Development', '#10b981'],
+      ['DATA_ENTRY', 'Data Entry', '#10b981', true],
+      ['BUSINESS_DEV', 'Business Development', '#0ea5e9'],
       ['OPERATIONS', 'Operations', '#f59e0b'],
     ],
   },
@@ -249,7 +259,7 @@ export async function runSeed({ skipIfSeeded = false } = {}) {
       CustomField.countDocuments(),
       User.exists({ username: ENV.seedAdminUsername.toLowerCase() }),
     ]);
-    if (roleCount >= 3 && permCount >= MODULES.length * ACTIONS.length && fieldCount >= FIELD_DEFINITIONS.length && adminExists) {
+    if (roleCount >= 4 && permCount >= MODULES.length * ACTIONS.length && fieldCount >= FIELD_DEFINITIONS.length && adminExists) {
       console.log('[seed] Database already initialized (fast start).');
       return;
     }
@@ -257,11 +267,12 @@ export async function runSeed({ skipIfSeeded = false } = {}) {
 
   await runMigrations();
 
-  // 1. Seed 3 Fixed Roles (NO separate Admin role)
+  // 1. Seed Fixed Roles (Super Admin, Telecalling, Marketing, Data Entry)
   const roleDefs = [
     { code: ROLES.SUPER_ADMIN, name: 'Super Admin', description: 'Highest authority with full control of every module.' },
     { code: ROLES.TELECALLING, name: 'Telecalling Employee', description: 'Works assigned tokens via calls and records outcomes.' },
     { code: ROLES.MARKETING, name: 'Marketing Employee', description: 'Works assigned tokens via email, WhatsApp, meetings and proposals.' },
+    { code: ROLES.DATA_ENTRY, name: 'Data Entry Employee', description: 'Adds, imports, verifies, and maintains company records in the Data Bank.' },
   ];
   const roleDocs = {};
   for (const r of roleDefs) {
@@ -309,6 +320,7 @@ export async function runSeed({ skipIfSeeded = false } = {}) {
   const deptSeed = [
     { code: 'TELECALLING', name: 'Telecalling', description: 'Outbound calling and lead qualification' },
     { code: 'MARKETING', name: 'Marketing', description: 'Digital outreach, proposals and meetings' },
+    { code: 'DATA_ENTRY', name: 'Data Entry', description: 'Data entry, bulk import, and verification' },
     { code: 'BUSINESS_DEV', name: 'Business Development', description: 'Client acquisition and partnerships' },
     { code: 'OPERATIONS', name: 'Operations', description: 'Data management and administration' },
   ];
@@ -326,6 +338,8 @@ export async function runSeed({ skipIfSeeded = false } = {}) {
     { code: 'SR_TELECALLER', name: 'Senior Telecaller', departmentId: deptDocs.TELECALLING._id, roleCategory: 'TELECALLING' },
     { code: 'MARKETING_EXEC', name: 'Marketing Executive', departmentId: deptDocs.MARKETING._id, roleCategory: 'MARKETING' },
     { code: 'DIGITAL_MARKETER', name: 'Digital Marketing Specialist', departmentId: deptDocs.MARKETING._id, roleCategory: 'MARKETING' },
+    { code: 'DATA_ENTRY_EXEC', name: 'Data Entry Executive', departmentId: deptDocs.DATA_ENTRY._id, roleCategory: 'DATA_ENTRY' },
+    { code: 'SR_DATA_ENTRY', name: 'Senior Data Entry Operator', departmentId: deptDocs.DATA_ENTRY._id, roleCategory: 'DATA_ENTRY' },
     { code: 'BDE', name: 'Business Development Executive', departmentId: deptDocs.BUSINESS_DEV._id, roleCategory: 'BOTH' },
   ];
   for (const des of desigSeed) {

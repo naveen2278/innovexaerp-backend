@@ -28,7 +28,7 @@ router.get(
     const createdAtFilter = dateRange ? { createdAt: dateRange } : {};
     const empId = req.query.employeeId || null;
     const empObjId = empId && mongoose.isValidObjectId(empId) ? new mongoose.Types.ObjectId(empId) : empId;
-    const roleFilter = [ROLES.TELECALLING, ROLES.MARKETING].includes(req.query.role) ? req.query.role : null;
+    const roleFilter = [ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY].includes(req.query.role) ? req.query.role : null;
 
     // Optional employee/role scoping for filtered dashboard metrics
     let scopedTokenIds = null;
@@ -72,6 +72,7 @@ router.get(
       activeEmployees,
       telecallingEmployees,
       marketingEmployees,
+      dataEntryEmployees,
       totalDataBankRecords,
       totalTokensGenerated,
       assignedTokens,
@@ -89,6 +90,7 @@ router.get(
       Employee.countDocuments({ deletedAt: null, status: 'ACTIVE', ...(roleFilter ? { role: roleFilter } : {}) }),
       Employee.countDocuments({ deletedAt: null, status: 'ACTIVE', role: ROLES.TELECALLING }),
       Employee.countDocuments({ deletedAt: null, status: 'ACTIVE', role: ROLES.MARKETING }),
+      Employee.countDocuments({ deletedAt: null, status: 'ACTIVE', role: ROLES.DATA_ENTRY }),
       Company.countDocuments(compBase),
       Token.countDocuments(tokenBase),
       Token.countDocuments({ ...tokenBase, status: { $in: ['ASSIGNED', 'REASSIGNED'] } }),
@@ -216,6 +218,11 @@ router.get(
         totalReferences,
         totalCallsCompleted,
         totalMarketingActivities,
+      },
+      roleSummary: {
+        telecallingEmployees,
+        marketingEmployees,
+        dataEntryEmployees,
       },
       charts: {
         dailyCollection: dailyCollection.map((d) => ({ date: d._id, count: d.count })),
