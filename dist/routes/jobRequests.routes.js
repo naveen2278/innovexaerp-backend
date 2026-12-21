@@ -8,7 +8,7 @@ import { AppError, asyncHandler, ok, parseZod } from '../utils/response.js';
 import { nextCode, nextSequence, syncTableMaxSequence } from '../utils/sequences.js';
 import { normalizeEmail, normalizePhone, parsePagination } from '../utils/normalize.js';
 import { logActivity, notifySuperAdmins } from '../utils/audit.js';
-import { sendEmployeeWelcomeEmail, sendJobRegistrationEmail } from '../utils/mailer.js';
+import { sendEmployeeWelcomeEmail, sendJobRegistrationEmail, sendJobRemovalEmail } from '../utils/mailer.js';
 
 const router = Router();
 
@@ -331,6 +331,16 @@ router.patch(
       }
     }
 
+    if (body.status === 'REJECTED' && prevStatus !== 'REJECTED') {
+      emailDelivery = await sendJobRemovalEmail({
+        fullName: doc.fullName,
+        requestCode: doc.requestCode,
+        email: doc.email,
+        reason: doc.adminRemarks || body.adminRemarks || '',
+        actionType: 'REJECTED',
+      });
+    }
+
     await doc.save();
 
     await logActivity({
@@ -355,15 +365,33 @@ router.delete(
     const doc = await JobRequest.findByIdAndDelete(req.params.id);
     if (!doc) throw new AppError(404, 'NOT_FOUND', 'Job request not found');
 
+    const emailDelivery = await sendJobRemovalEmail({
+      fullName: doc.fullName,
+      requestCode: doc.requestCode,
+      email: doc.email,
+      reason: doc.adminRemarks || '',
+      actionType: 'REMOVED',
+    });
+
     await logActivity({
       req,
       action: 'DELETE',
       module: 'job_requests',
       recordId: doc._id,
-      description: `Deleted job request ${doc.requestCode} (${doc.fullName})`,
+      description: `Deleted job request ${doc.requestCode} (${doc.fullName}) — Notification mail ${
+        emailDelivery.sent ? 'sent' : emailDelivery.mode
+      } to ${doc.email}`,
     });
 
-    return ok(res, { deleted: true });
+    return ok(res, {
+      deleted: true,
+      emailDelivery: {
+        sent: emailDelivery.sent,
+        mode: emailDelivery.mode,
+        to: emailDelivery.to,
+        message: emailDelivery.message,
+      },
+    });
   })
 );
 

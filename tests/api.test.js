@@ -360,6 +360,30 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
     assert.equal(lockPwRes.status, 403);
     assert.equal(lockPwRes.data.error.code, 'PASSWORD_CHANGE_LOCKED');
 
+    // Second registration rejected and deleted sends notification email to applicant
+    const reg2Res = await pub.req('POST', '/api/job-requests/register', {
+      fullName: 'Second Applicant',
+      mobile: '9876509999',
+      email: 'second.applicant@example.com',
+      preferredRole: 'DATA_ENTRY',
+      country: 'India',
+      state: 'Tamil Nadu',
+      district: 'Chennai',
+    });
+    assert.equal(reg2Res.status, 201);
+    const req2Id = reg2Res.data.data.jobRequest.id;
+
+    const rejRes = await admin.req('PATCH', `/api/job-requests/${req2Id}`, {
+      status: 'REJECTED',
+      adminRemarks: 'Position currently filled',
+    });
+    assert.equal(rejRes.status, 200);
+    assert.equal(rejRes.data.data.emailDelivery?.to, 'second.applicant@example.com');
+
+    const delRes = await admin.req('DELETE', `/api/job-requests/${req2Id}`);
+    assert.equal(delRes.status, 200);
+    assert.equal(delRes.data.data.emailDelivery?.to, 'second.applicant@example.com');
+
     const rolesRes = await admin.req('GET', '/api/roles');
     assert.equal(rolesRes.status, 200);
     assert.ok(rolesRes.data.data.some((r) => r.code === 'DATA_ENTRY'));

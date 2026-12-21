@@ -227,6 +227,77 @@ export async function sendJobRegistrationEmail(payload) {
   });
 }
 
+export function buildJobRemovalEmailContent({
+  fullName,
+  requestCode,
+  email,
+  reason = '',
+  actionType = 'REMOVED',
+}) {
+  const isRejected = actionType === 'REJECTED';
+  const subject = isRejected
+    ? `Innovexa — Update on Your Data Entry Job Application (${requestCode})`
+    : `Innovexa — Your Data Entry Job Application Was Removed (${requestCode})`;
+
+  const headline = isRejected
+    ? 'Application Status Update'
+    : 'Application Removed';
+  const bodyLead = isRejected
+    ? `Thank you for applying for the Data Entry role at Innovexa. After careful review, your application (${requestCode}) has been rejected / not shortlisted at this time.`
+    : `This is to inform you that your Data Entry job application (${requestCode}) at Innovexa has been removed from our active Job Request queue.`;
+
+  const text = [
+    `Dear ${fullName},`,
+    '',
+    bodyLead,
+    ...(reason ? ['', `Remarks: ${reason}`] : []),
+    '',
+    `We appreciate your interest in Innovexa and wish you all the best. You may apply again in the future when new openings are available.`,
+    '',
+    `Best regards,`,
+    `Innovexa — DATA BANK Administration`,
+    `${FIXED_SENDER_EMAIL}`,
+  ].join('\n');
+
+  const html = `
+  <div style="font-family:Poppins,Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:14px;color:#0f172a;">
+    <div style="background:linear-gradient(135deg,#dc2626,#7c3aed);padding:22px 24px;border-radius:12px;color:#ffffff;">
+      <h2 style="margin:0;font-size:20px;letter-spacing:.03em;">Innovexa — Job Application</h2>
+      <p style="margin:4px 0 0;font-size:13px;opacity:.9;">${escapeHtml(headline)}</p>
+    </div>
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px;margin-top:16px;">
+      <p style="margin:0 0 12px;font-size:15px;">Dear <strong>${escapeHtml(fullName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">
+        ${escapeHtml(bodyLead)}
+      </p>
+      ${
+        reason
+          ? `<div style="background:#fef2f2;border-left:4px solid #ef4444;border-radius:8px;padding:12px 15px;font-size:13px;color:#7f1d1d;margin-bottom:16px;"><strong>Remarks:</strong> ${escapeHtml(reason)}</div>`
+          : ''
+      }
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5;">
+        We appreciate your interest in Innovexa and wish you success ahead.
+      </p>
+    </div>
+    <p style="margin:14px 0 0;font-size:12px;color:#64748b;text-align:center;">
+      Sent from ${FIXED_SENDER_EMAIL} · Innovexa DATA BANK ERP
+    </p>
+  </div>`;
+
+  const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+
+  return { from: FIXED_SENDER_EMAIL, to: email, subject, text, html, mailtoUrl, gmailUrl };
+}
+
+export async function sendJobRemovalEmail(payload) {
+  const emailData = buildJobRemovalEmailContent(payload);
+  return deliverEmail(emailData, {
+    successMessage: `Application update email sent from ${FIXED_SENDER_EMAIL} to ${emailData.to}.`,
+    fallbackMessage: 'Application removed. Configure SMTP_PASS in backend/.env to send notification emails automatically.',
+  });
+}
+
 export async function sendEmployeeWelcomeEmail(payload) {
   const emailData = buildWelcomeEmailContent(payload);
   return deliverEmail(emailData, {
