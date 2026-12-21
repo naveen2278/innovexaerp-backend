@@ -223,9 +223,8 @@ router.post(
             username: uname,
             passwordHash,
             role: body.role,
-            employmentType: body.employmentType || 'PERMANENT',
             isActive: body.status === 'ACTIVE',
-            mustChangePassword: true,
+            mustChangePassword: (body.employmentType || 'PERMANENT') !== 'TEMPORARY',
           },
         ],
         session ? { session } : {}
@@ -277,6 +276,7 @@ router.post(
       role: created.employee.role,
       departmentCode: created.employee.departmentCode,
       designationCode: created.employee.designationCode,
+      employmentType: created.employee.employmentType,
       dateOfJoining: created.employee.dateOfJoining,
       email: created.employee.email,
     });
@@ -492,7 +492,12 @@ router.post(
 
     const passwordHash = await bcrypt.hash(temporaryPassword, 10);
     await User.findByIdAndUpdate(emp.userId, {
-      $set: { passwordHash, mustChangePassword: true, failedLoginAttempts: 0, lockUntil: null },
+      $set: {
+        passwordHash,
+        mustChangePassword: emp.employmentType !== 'TEMPORARY',
+        failedLoginAttempts: 0,
+        lockUntil: null,
+      },
     });
     await UserSession.updateMany({ userId: emp.userId, revokedAt: null }, { $set: { revokedAt: new Date() } });
 

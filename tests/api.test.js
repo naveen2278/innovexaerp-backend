@@ -333,6 +333,30 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
     });
     assert.equal(patchRes.status, 200);
     assert.equal(patchRes.data.data.jobRequest.status, 'APPROVED');
+    assert.match(patchRes.data.data.jobRequest.convertedEmployeeCode, /^EMP-\d{4}$/);
+    const tempEmp = patchRes.data.data.employee;
+    assert.equal(tempEmp.employmentType, 'TEMPORARY');
+    assert.ok(tempEmp.username);
+    assert.ok(tempEmp.temporaryPassword);
+    assert.ok(patchRes.data.data.emailDelivery);
+
+    // Temporary Employee can log in without forced password change, and cannot change password
+    const tempClient = new ApiClient();
+    const tempLogin = await tempClient.req('POST', '/api/auth/login', {
+      username: tempEmp.username,
+      password: tempEmp.temporaryPassword,
+    });
+    assert.equal(tempLogin.status, 200);
+    assert.equal(tempLogin.data.data.user.mustChangePassword, false);
+    assert.equal(tempLogin.data.data.user.canChangePassword, false);
+    assert.equal(tempLogin.data.data.employee.employmentType, 'TEMPORARY');
+
+    const lockPwRes = await tempClient.req('POST', '/api/auth/change-password', {
+      currentPassword: tempEmp.temporaryPassword,
+      newPassword: 'BlockedNewPassword1!',
+    });
+    assert.equal(lockPwRes.status, 403);
+    assert.equal(lockPwRes.data.error.code, 'PASSWORD_CHANGE_LOCKED');
 
     const rolesRes = await admin.req('GET', '/api/roles');
     assert.equal(rolesRes.status, 200);

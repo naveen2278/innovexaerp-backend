@@ -19,24 +19,32 @@ export function buildWelcomeEmailContent({
   role,
   departmentCode,
   designationCode,
+  employmentType = 'PERMANENT',
   dateOfJoining,
   email,
 }) {
   const loginUrl = `${ENV.appUrl}/erp/login`;
-  const roleLabel = role === 'TELECALLING' ? 'Telecalling Employee' : 'Marketing Employee';
+  const roleLabel =
+    role === 'TELECALLING'
+      ? 'Telecalling Employee'
+      : role === 'DATA_ENTRY'
+      ? 'Data Entry Employee'
+      : 'Marketing Employee';
+  const isTemporary = employmentType === 'TEMPORARY';
   const joinedStr = dateOfJoining
     ? new Date(dateOfJoining).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
-  const subject = `Welcome to DATA BANK (Innovexa) — Your Employee Account (${employeeCode})`;
+  const subject = `Welcome to DATA BANK (Innovexa) — Your ${isTemporary ? 'Temporary Employee ' : ''}Account (${employeeCode})`;
 
   const text = [
     `Dear ${fullName},`,
     '',
-    `Welcome to Innovexa! Your DATA BANK ERP employee account has been created.`,
+    `Welcome to Innovexa! Your DATA BANK ERP ${isTemporary ? 'Temporary Employee ' : 'employee '}account has been created.`,
     '',
     `Account Details:`,
     `- Employee ID: ${employeeCode}`,
+    `- Employment Type: ${isTemporary ? 'Temporary Employee' : 'Permanent Employee'}`,
     `- Role: ${roleLabel}`,
     ...(departmentCode ? [`- Department: ${departmentCode.replace(/_/g, ' ')}`] : []),
     ...(designationCode ? [`- Designation: ${designationCode.replace(/_/g, ' ')}`] : []),
@@ -45,9 +53,11 @@ export function buildWelcomeEmailContent({
     `Login Credentials:`,
     `- Portal URL: ${loginUrl}`,
     `- Username: ${username}`,
-    `- Default Password: ${temporaryPassword}`,
+    `- ${isTemporary ? 'Temporary Password' : 'Default Password'}: ${temporaryPassword}`,
     '',
-    `For your security, please update your default password after your first login (or from your Profile page).`,
+    isTemporary
+      ? `Please use these credentials to sign in. Note: Temporary Employee accounts cannot change their password.`
+      : `For your security, please update your default password after your first login (or from your Profile page).`,
     '',
     `Best regards,`,
     `Innovexa — DATA BANK Administration`,
@@ -58,15 +68,16 @@ export function buildWelcomeEmailContent({
   <div style="font-family:Poppins,Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:14px;color:#0f172a;">
     <div style="background:linear-gradient(135deg,#1e3a8a,#7c3aed);padding:22px 24px;border-radius:12px;color:#ffffff;">
       <h2 style="margin:0;font-size:20px;letter-spacing:.03em;">DATA BANK — Innovexa</h2>
-      <p style="margin:4px 0 0;font-size:13px;opacity:.9;">Employee Onboarding &amp; Portal Credentials</p>
+      <p style="margin:4px 0 0;font-size:13px;opacity:.9;">${isTemporary ? 'Temporary Employee Onboarding &amp; Credentials' : 'Employee Onboarding &amp; Portal Credentials'}</p>
     </div>
     <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px;margin-top:16px;">
       <p style="margin:0 0 12px;font-size:15px;">Dear <strong>${escapeHtml(fullName)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">
-        Welcome to <strong>Innovexa</strong>! Your employee account on the <strong>DATA BANK</strong> management portal is ready.
+        Welcome to <strong>Innovexa</strong>! Your ${isTemporary ? '<strong>Temporary Employee</strong> ' : ''}account on the <strong>DATA BANK</strong> management portal is ready.
       </p>
       <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:18px;">
         <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;">Employee ID</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeHtml(employeeCode)}</td></tr>
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Employment Type</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">${isTemporary ? 'Temporary Employee' : 'Permanent Employee'}</td></tr>
         <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Role</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">${escapeHtml(roleLabel)}</td></tr>
         <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Date of Joining</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;">${escapeHtml(joinedStr)}</td></tr>
       </table>
@@ -74,10 +85,10 @@ export function buildWelcomeEmailContent({
         <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:8px;">Your Login Credentials</div>
         <div style="font-size:14px;margin-bottom:5px;"><strong>Portal URL:</strong> <a href="${escapeHtml(loginUrl)}" style="color:#2563eb;">${escapeHtml(loginUrl)}</a></div>
         <div style="font-size:14px;margin-bottom:5px;"><strong>Username:</strong> <code>${escapeHtml(username)}</code></div>
-        <div style="font-size:14px;"><strong>Default Password:</strong> <code>${escapeHtml(temporaryPassword)}</code></div>
+        <div style="font-size:14px;"><strong>${isTemporary ? 'Temporary Password' : 'Default Password'}:</strong> <code>${escapeHtml(temporaryPassword)}</code></div>
       </div>
       <p style="margin:0 0 18px;font-size:13px;color:#475569;">
-        Please change your default password after logging in for the first time.
+        ${isTemporary ? 'Please sign in with these credentials. Note that Temporary Employees cannot change their password.' : 'Please change your default password after logging in for the first time.'}
       </p>
       <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:11px 22px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#ffffff;text-decoration:none;border-radius:10px;font-weight:600;font-size:14px;">
         Sign In to DATA BANK

@@ -99,6 +99,8 @@ const jobRequestSchema = new Schema(
     notes: { type: String, default: '' },
     status: { type: String, enum: ['PENDING', 'REVIEWED', 'APPROVED', 'REJECTED'], default: 'PENDING', index: true },
     adminRemarks: { type: String, default: '' },
+    convertedEmployeeId: { type: Schema.Types.ObjectId, ref: 'Employee', default: null },
+    convertedEmployeeCode: { type: String, default: '' },
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     reviewedAt: { type: Date, default: null },
   },

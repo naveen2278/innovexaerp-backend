@@ -1,11 +1,14 @@
+import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { z } from 'zod';
-import { JobRequest, ROLES } from '../models/index.js';
+import { Department, Designation, Employee, JobRequest, ROLES, User } from '../models/index.js';
+import { withTransaction } from '../config/db.js';
 import { requireAuth, requireCsrf, requireRole } from '../middleware/auth.middleware.js';
 import { AppError, asyncHandler, ok, parseZod } from '../utils/response.js';
-import { nextCode } from '../utils/sequences.js';
+import { nextCode, nextSequence, syncTableMaxSequence } from '../utils/sequences.js';
 import { normalizeEmail, normalizePhone, parsePagination } from '../utils/normalize.js';
 import { logActivity, notifySuperAdmins } from '../utils/audit.js';
+import { sendEmployeeWelcomeEmail } from '../utils/mailer.js';
 
 const router = Router();
 
@@ -143,6 +146,21 @@ router.get(
   })
 );
 
+async function generateUniqueUsername(fullName, serial) {
+  const firstWord = String(fullName || '')
+    .trim()
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+  const base = `${firstWord || 'emp'}inn${serial}`;
+  if (!(await User.exists({ username: base }))) return base;
+  for (let i = 1; i <= 50; i += 1) {
+    const candidate = `${firstWord || 'emp'}inn${serial}_${i}`;
+    if (!(await User.exists({ username: candidate }))) return candidate;
+  }
+  return `${firstWord || 'emp'}${Date.now().toString().slice(-5)}`;
+}
+
 router.patch(
   '/:id',
   asyncHandler(async (req, res) => {
@@ -155,6 +173,144 @@ router.patch(
     if (body.adminRemarks !== undefined) doc.adminRemarks = body.adminRemarks;
     doc.reviewedBy = req.user._id;
     doc.reviewedAt = new Date();
+
+    let createdEmployeePayload = null;
+    let emailDelivery = null;
+
+    if (body.status === 'APPROVED' && !doc.convertedEmployeeId) {
+      const existingEmp = await Employee.findOne({
+        deletedAt: null,
+        $or: [{ email: doc.email }, { mobile: doc.mobile }],
+      })
+        .populate('userId', 'username')
+        .lean();
+
+      if (existingEmp) {
+        doc.convertedEmployeeId = existingEmp._id;
+        doc.convertedEmployeeCode = existingEmp.employeeCode;
+        createdEmployeePayload = {
+          ...existingEmp,
+          id: existingEmp._id,
+          username: existingEmp.userId?.username || '',
+          alreadyExisted: true,
+        };
+      } else {
+        const role = [ROLES.DATA_ENTRY, ROLES.TELECALLING, ROLES.MARKETING].includes(doc.preferredRole)
+          ? doc.preferredRole
+          : ROLES.DATA_ENTRY;
+        const departmentCode =
+          role === ROLES.MARKETING
+            ? 'MARKETING'
+            : role === ROLES.TELECALLING
+            ? 'TELECALLING'
+            : 'DATA_ENTRY';
+        const designationCode =
+          role === ROLES.MARKETING
+            ? 'MARKETING_EXEC'
+            : role === ROLES.TELECALLING
+            ? 'TELECALLING_EXEC'
+            : 'DATA_ENTRY_EXEC';
+
+        const [dept, desig] = await Promise.all([
+          Department.findOne({ code: departmentCode }).lean(),
+          Designation.findOne({ code: designationCode }).lean(),
+        ]);
+
+        await syncTableMaxSequence('EMP');
+        const parts = String(doc.fullName || '').trim().split(/\s+/);
+        const firstName = parts[0] || '';
+        const middleName = parts.length > 2 ? parts.slice(1, -1).join(' ') : '';
+        const lastName = parts.length > 1 ? parts[parts.length - 1] : '';
+
+        const created = await withTransaction(async (session) => {
+          const serial = await nextSequence('CODE-EMP', {}, session);
+          const employeeCode = `EMP-${String(serial).padStart(4, '0')}`;
+          const username = await generateUniqueUsername(doc.fullName, serial);
+          const temporaryPassword = `in${serial}`;
+          const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+
+          const [user] = await User.create(
+            [
+              {
+                username,
+                passwordHash,
+                role,
+                isActive: true,
+                mustChangePassword: false,
+              },
+            ],
+            session ? { session } : {}
+          );
+
+          const [employee] = await Employee.create(
+            [
+              {
+                employeeCode,
+                userId: user._id,
+                firstName,
+                middleName,
+                lastName,
+                fullName: doc.fullName,
+                email: doc.email,
+                senderEmail: 'innovexa.in@gmail.com',
+                mobile: doc.mobile,
+                alternativeMobile: doc.alternativeMobile || '',
+                gender: doc.gender || '',
+                departmentId: dept?._id || null,
+                designationId: desig?._id || null,
+                departmentCode,
+                designationCode,
+                role,
+                employmentType: 'TEMPORARY',
+                dateOfJoining: new Date(),
+                address: doc.address || '',
+                city: doc.city || '',
+                district: doc.district || '',
+                state: doc.state || '',
+                country: doc.country || 'India',
+                postalCode: doc.postalCode || '',
+                status: 'ACTIVE',
+              },
+            ],
+            session ? { session } : {}
+          );
+
+          return { user, employee, temporaryPassword };
+        });
+
+        doc.convertedEmployeeId = created.employee._id;
+        doc.convertedEmployeeCode = created.employee.employeeCode;
+
+        emailDelivery = await sendEmployeeWelcomeEmail({
+          fullName: created.employee.fullName,
+          employeeCode: created.employee.employeeCode,
+          username: created.user.username,
+          temporaryPassword: created.temporaryPassword,
+          role: created.employee.role,
+          departmentCode: created.employee.departmentCode,
+          designationCode: created.employee.designationCode,
+          employmentType: 'TEMPORARY',
+          dateOfJoining: created.employee.dateOfJoining,
+          email: created.employee.email,
+        });
+
+        createdEmployeePayload = {
+          ...created.employee.toObject(),
+          id: created.employee._id,
+          username: created.user.username,
+          temporaryPassword: created.temporaryPassword,
+        };
+
+        await logActivity({
+          req,
+          action: 'CREATE',
+          module: 'employees',
+          recordId: created.employee._id,
+          description: `Approved job request ${doc.requestCode} -> Created Temporary Employee ${created.employee.employeeCode} (${created.user.username})`,
+        });
+      }
+    }
+
     await doc.save();
 
     await logActivity({
@@ -165,7 +321,11 @@ router.patch(
       description: `Job request ${doc.requestCode} status updated: ${prevStatus} -> ${doc.status}`,
     });
 
-    return ok(res, { jobRequest: { ...doc.toObject(), id: doc._id } });
+    return ok(res, {
+      jobRequest: { ...doc.toObject(), id: doc._id },
+      employee: createdEmployeePayload,
+      emailDelivery,
+    });
   })
 );
 

@@ -68,7 +68,8 @@ async function buildAuthPayload(user, employee, csrfToken, sessionToken = undefi
       username: user.username,
       role: user.role,
       isActive: user.isActive,
-      mustChangePassword: user.mustChangePassword,
+      mustChangePassword: employee?.employmentType === 'TEMPORARY' ? false : user.mustChangePassword,
+      canChangePassword: employee?.employmentType !== 'TEMPORARY',
       lastLoginAt: user.lastLoginAt,
     },
     employee: employee
@@ -79,6 +80,7 @@ async function buildAuthPayload(user, employee, csrfToken, sessionToken = undefi
           email: employee.email,
           mobile: employee.mobile,
           role: employee.role,
+          employmentType: employee.employmentType || 'PERMANENT',
           departmentCode: employee.departmentCode,
           designationCode: employee.designationCode,
           profileImage: employee.profileImage,
@@ -199,6 +201,9 @@ router.post(
   requireAuth,
   requireCsrf,
   asyncHandler(async (req, res) => {
+    if (req.employee?.employmentType === 'TEMPORARY') {
+      throw new AppError(403, 'PASSWORD_CHANGE_LOCKED', 'Temporary employees cannot change their password.');
+    }
     const { currentPassword, newPassword } = parseZod(changePasswordSchema, req.body);
     if (currentPassword === newPassword) {
       throw new AppError(422, 'SAME_PASSWORD', 'New password must be different from current password');
