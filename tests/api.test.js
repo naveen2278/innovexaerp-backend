@@ -345,10 +345,16 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
       email: 'de1@innovexa.in',
       mobile: '9876543219',
       role: 'DATA_ENTRY',
+      employmentType: 'TEMPORARY',
       departmentCode: 'DATA_ENTRY',
       designationCode: 'DATA_ENTRY_EXEC',
     });
     assert.equal(deEmpRes.status, 201);
     assert.equal(deEmpRes.data.data.role, 'DATA_ENTRY');
+    assert.equal(deEmpRes.data.data.employmentType, 'TEMPORARY');
+
+    const tempList = await admin.req('GET', '/api/employees?employmentType=TEMPORARY');
+    assert.equal(tempList.status, 200);
+    assert.ok(tempList.data.data.some((e) => e.employeeCode === deEmpRes.data.data.employeeCode));
   });
 });

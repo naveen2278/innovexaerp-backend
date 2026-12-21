@@ -68,6 +68,7 @@ const createEmployeeSchema = z.object({
   departmentCode: z.string().trim().optional().default(''),
   designationCode: z.string().trim().optional().default(''),
   role: z.enum([ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY]),
+  employmentType: z.enum(['PERMANENT', 'TEMPORARY']).optional().default('PERMANENT'),
   dateOfJoining: z.string().optional().nullable(),
   address: z.string().trim().optional().default(''),
   city: z.string().trim().optional().default(''),
@@ -109,11 +110,25 @@ router.get(
     if (req.query.status && ['ACTIVE', 'INACTIVE'].includes(req.query.status)) {
       filter.status = req.query.status;
     }
+    const andClauses = [];
+    if (req.query.employmentType === 'TEMPORARY') {
+      filter.employmentType = 'TEMPORARY';
+    } else if (req.query.employmentType === 'PERMANENT') {
+      andClauses.push({
+        $or: [
+          { employmentType: 'PERMANENT' },
+          { employmentType: { $exists: false } },
+          { employmentType: null },
+          { employmentType: '' },
+        ],
+      });
+    }
     if (req.query.departmentCode) filter.departmentCode = req.query.departmentCode;
     if (req.query.search) {
       const rx = new RegExp(String(req.query.search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ fullName: rx }, { employeeCode: rx }, { email: rx }, { mobile: rx }];
+      andClauses.push({ $or: [{ fullName: rx }, { employeeCode: rx }, { email: rx }, { mobile: rx }] });
     }
+    if (andClauses.length) filter.$and = andClauses;
 
     const [rows, total] = await Promise.all([
       Employee.find(filter)
@@ -208,6 +223,7 @@ router.post(
             username: uname,
             passwordHash,
             role: body.role,
+            employmentType: body.employmentType || 'PERMANENT',
             isActive: body.status === 'ACTIVE',
             mustChangePassword: true,
           },
@@ -235,6 +251,7 @@ router.post(
             departmentCode: body.departmentCode,
             designationCode: body.designationCode,
             role: body.role,
+            employmentType: body.employmentType || 'PERMANENT',
             dateOfJoining: body.dateOfJoining ? new Date(body.dateOfJoining) : new Date(),
             address: body.address,
             city: body.city,

@@ -44,6 +44,7 @@ const employeeSchema = new Schema(
     departmentCode: { type: String, default: '' },
     designationCode: { type: String, default: '' },
     role: { type: String, required: true, enum: [ROLES.TELECALLING, ROLES.MARKETING, ROLES.DATA_ENTRY], index: true },
+    employmentType: { type: String, enum: ['PERMANENT', 'TEMPORARY'], default: 'PERMANENT', index: true },
     dateOfJoining: { type: Date, default: Date.now },
     address: { type: String, default: '' },
     city: { type: String, default: '' },
