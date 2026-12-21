@@ -88,7 +88,7 @@ const jobRequestSchema = new Schema(
     gender: { type: String, default: '' },
     qualification: { type: String, default: '' },
     experience: { type: String, default: '' },
-    preferredRole: { type: String, enum: ['TELECALLING', 'MARKETING'], default: 'TELECALLING' },
+    preferredRole: { type: String, enum: ['DATA_ENTRY', 'TELECALLING', 'MARKETING'], default: 'DATA_ENTRY' },
     country: { type: String, default: 'India' },
     state: { type: String, default: '' },
     district: { type: String, default: '' },

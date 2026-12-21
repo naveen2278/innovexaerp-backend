@@ -18,7 +18,7 @@ const registerSchema = z.object({
   gender: z.string().trim().optional().default(''),
   qualification: z.string().trim().optional().default(''),
   experience: z.string().trim().optional().default(''),
-  preferredRole: z.enum(['TELECALLING', 'MARKETING']).optional().default('TELECALLING'),
+  preferredRole: z.enum(['DATA_ENTRY', 'TELECALLING', 'MARKETING']).optional().default('DATA_ENTRY'),
   country: z.string().trim().optional().default('India'),
   state: z.string().trim().optional().default(''),
   district: z.string().trim().optional().default(''),

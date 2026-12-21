@@ -303,7 +303,7 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
       fullName: 'Arun DataEntry',
       mobile: '9876501234',
       email: 'arun.de@example.com',
-      preferredRole: 'TELECALLING',
+      preferredRole: 'DATA_ENTRY',
       qualification: 'B.Sc',
       experience: '1 Year',
       country: 'India',
