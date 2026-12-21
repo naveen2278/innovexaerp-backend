@@ -117,6 +117,85 @@ async function getScopedCompanyIds(req) {
 }
 
 router.get(
+  '/dashboard',
+  requirePermission('databank', 'view'),
+  asyncHandler(async (req, res) => {
+    const isAdminOverview = req.user.role === ROLES.SUPER_ADMIN && !req.query.userId;
+    const targetUserId =
+      req.user.role === ROLES.SUPER_ADMIN && req.query.userId ? req.query.userId : req.user._id;
+
+    const compFilter = isAdminOverview
+      ? { deletedAt: null }
+      : { deletedAt: null, createdBy: targetUserId };
+    const batchFilter = isAdminOverview ? {} : { uploadedBy: targetUserId };
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(startOfToday);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [
+      totalEntered,
+      addedToday,
+      addedThisWeek,
+      addedThisMonth,
+      unassignedNew,
+      bulkUploaded,
+      importBatches,
+      sourceBreakdownRaw,
+      recentEntries,
+      recentBatches,
+    ] = await Promise.all([
+      Company.countDocuments(compFilter),
+      Company.countDocuments({ ...compFilter, createdAt: { $gte: startOfToday } }),
+      Company.countDocuments({ ...compFilter, createdAt: { $gte: sevenDaysAgo } }),
+      Company.countDocuments({ ...compFilter, createdAt: { $gte: startOfMonth } }),
+      Company.countDocuments({ ...compFilter, currentStatus: 'NEW' }),
+      Company.countDocuments({
+        ...compFilter,
+        importBatchId: { $ne: null },
+      }),
+      DataImportBatch.countDocuments(batchFilter),
+      Company.aggregate([
+        { $match: compFilter },
+        { $group: { _id: '$dataSource', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ]),
+      Company.find(compFilter)
+        .select('dataCode name contactPerson primaryPhone whatsappNumber email industry city state country dataSource currentStatus createdAt')
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .lean(),
+      DataImportBatch.find(batchFilter)
+        .select('fileName fileType totalRows importedCount duplicateCount invalidCount failedCount status createdAt')
+        .sort({ createdAt: -1 })
+        .limit(6)
+        .lean(),
+    ]);
+
+    return ok(res, {
+      cards: {
+        totalEntered,
+        addedToday,
+        addedThisWeek,
+        addedThisMonth,
+        manualEntries: Math.max(0, totalEntered - bulkUploaded),
+        bulkUploaded,
+        importBatches,
+        unassignedNew,
+      },
+      sourceBreakdown: sourceBreakdownRaw.map((s) => ({
+        source: s._id || 'MANUAL',
+        count: s.count,
+      })),
+      recentEntries: recentEntries.map((r) => ({ ...r, id: r._id })),
+      recentBatches: recentBatches.map((b) => ({ ...b, id: b._id })),
+    });
+  })
+);
+
+router.get(
   '/',
   requirePermission('databank', 'view'),
   asyncHandler(async (req, res) => {
@@ -187,6 +266,11 @@ router.get(
       : 'dataCode';
     const sortDir = req.query.sortDir === 'desc' ? -1 : 1;
 
+    const baseScopeFilter =
+      scopedIds !== null
+        ? { deletedAt: null, $or: [{ _id: { $in: scopedIds } }, { createdBy: req.user._id }] }
+        : { deletedAt: null };
+
     const [rows, total, totalDatabase, totalWorked, totalNew] = await Promise.all([
       Company.find(filter)
         .populate('assignedEmployeeId', 'employeeCode fullName role')
@@ -196,9 +280,9 @@ router.get(
         .limit(pageSize)
         .lean(),
       Company.countDocuments(filter),
-      Company.countDocuments({ deletedAt: null }),
-      Company.countDocuments({ deletedAt: null, currentStatus: { $ne: 'NEW' } }),
-      Company.countDocuments({ deletedAt: null, currentStatus: 'NEW' }),
+      Company.countDocuments(baseScopeFilter),
+      Company.countDocuments({ ...baseScopeFilter, currentStatus: { $ne: 'NEW' } }),
+      Company.countDocuments({ ...baseScopeFilter, currentStatus: 'NEW' }),
     ]);
 
     return ok(
@@ -501,12 +585,17 @@ function processRowRecord(raw, mapping, defaultSrc = 'BULK_UPLOAD') {
 
 router.post(
   '/import/preview',
-  requireRole(ROLES.SUPER_ADMIN),
+  requirePermission('databank', 'import'),
   uploadImport.single('file'),
   asyncHandler(async (req, res) => {
     if (!req.file) throw new AppError(422, 'FILE_REQUIRED', 'Please upload an XLSX or CSV file');
     const { headers, rows } = parseWorkbook(req.file.buffer);
     if (!headers.length) throw new AppError(422, 'EMPTY_FILE', 'The uploaded file has no columns or rows');
+
+    const ext = path.extname(req.file.originalname).toLowerCase().replace('.', '');
+    const defaultSrc =
+      String(req.body?.dataSource || '').trim() ||
+      (ext === 'csv' ? 'CSV_UPLOAD' : 'EXCEL_UPLOAD');
 
     let mapping = {};
     if (req.body?.mapping) {
@@ -526,7 +615,7 @@ router.post(
 
     for (let i = 0; i < rows.length; i++) {
       const raw = rows[i];
-      const { rec, wasPhoneSplit } = processRowRecord(raw, mapping, 'BULK_UPLOAD');
+      const { rec, wasPhoneSplit } = processRowRecord(raw, mapping, defaultSrc);
       if (wasPhoneSplit) splitPhoneCount++;
 
       const isNameValid = rec.name && rec.name.length >= 2;
@@ -546,7 +635,7 @@ router.post(
           whatsappNumber: rec.whatsappNumber || '—',
           email: rec.email || '—',
           website: rec.website || '—',
-          dataSource: 'Bulk Upload',
+          dataSource: rec.dataSource || defaultSrc,
           wasPhoneSplit,
           isValid: Boolean(isNameValid),
         });
@@ -557,6 +646,7 @@ router.post(
       fileName: req.file.originalname,
       totalRows: rows.length,
       headers,
+      defaultDataSource: defaultSrc,
       suggestedMapping: mapping,
       availableFields: Object.keys(FIELD_ALIASES),
       analysis: {
@@ -572,7 +662,7 @@ router.post(
 
 router.post(
   '/import',
-  requireRole(ROLES.SUPER_ADMIN),
+  requirePermission('databank', 'import'),
   uploadImport.single('file'),
   asyncHandler(async (req, res) => {
     if (!req.file) throw new AppError(422, 'FILE_REQUIRED', 'Please upload an XLSX or CSV file');
@@ -586,6 +676,9 @@ router.post(
     const dryRun = req.body.dryRun === 'true';
     const forceImport = req.body.forceImport === 'true' || req.body.importDuplicates === 'true';
     const ext = path.extname(req.file.originalname).toLowerCase().replace('.', '');
+    const defaultSrc =
+      String(req.body?.dataSource || '').trim() ||
+      (ext === 'csv' ? 'CSV_UPLOAD' : 'EXCEL_UPLOAD');
     const { headers, rows } = parseWorkbook(req.file.buffer);
     if (!Object.keys(mapping).length) mapping = suggestMapping(headers);
 
@@ -598,7 +691,7 @@ router.post(
     for (let idx = 0; idx < rows.length; idx++) {
       const raw = rows[idx];
       const rowNum = idx + 2; // Excel row number (1 = header)
-      const { rec, wasPhoneSplit } = processRowRecord(raw, mapping, 'BULK_UPLOAD');
+      const { rec, wasPhoneSplit } = processRowRecord(raw, mapping, defaultSrc);
       if (wasPhoneSplit) splitPhoneCount++;
 
       // Validation
@@ -765,8 +858,13 @@ router.post(
 
 router.get(
   '/import/:batchId/errors',
-  requireRole(ROLES.SUPER_ADMIN),
+  requirePermission('databank', 'import'),
   asyncHandler(async (req, res) => {
+    const batch = await DataImportBatch.findById(req.params.batchId).lean();
+    if (!batch) throw new AppError(404, 'NOT_FOUND', 'Import batch not found');
+    if (req.user.role !== ROLES.SUPER_ADMIN && String(batch.uploadedBy) !== String(req.user._id)) {
+      throw new AppError(403, 'FORBIDDEN', 'You can only download error reports for your own imports');
+    }
     const errors = await DataImportError.find({ batchId: req.params.batchId }).sort({ rowNumber: 1 }).lean();
     const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
     const exportRows = errors.map((e) => ({
@@ -795,9 +893,13 @@ router.get(
 
 router.get(
   '/duplicates',
-  requireRole(ROLES.SUPER_ADMIN),
-  asyncHandler(async (_req, res) => {
-    const batches = await DataImportBatch.find({ duplicateCount: { $gt: 0 } })
+  requirePermission('databank', 'import'),
+  asyncHandler(async (req, res) => {
+    const batchFilter = { duplicateCount: { $gt: 0 } };
+    if (req.user.role !== ROLES.SUPER_ADMIN) {
+      batchFilter.uploadedBy = req.user._id;
+    }
+    const batches = await DataImportBatch.find(batchFilter)
       .sort({ createdAt: -1 })
       .limit(10)
       .lean();
@@ -815,7 +917,7 @@ router.get(
 
 router.post(
   '/duplicates/resolve',
-  requireRole(ROLES.SUPER_ADMIN),
+  requirePermission('databank', 'import'),
   asyncHandler(async (req, res) => {
     const body = parseZod(
       z.object({
@@ -1002,6 +1104,16 @@ router.patch(
   asyncHandler(async (req, res) => {
     const company = await Company.findOne({ _id: req.params.id, deletedAt: null });
     if (!company) throw new AppError(404, 'NOT_FOUND', 'Company record not found');
+
+    if (req.user.role !== ROLES.SUPER_ADMIN) {
+      const scopedIds = await getScopedCompanyIds(req);
+      const allowed =
+        String(company.createdBy) === String(req.user._id) ||
+        scopedIds.some((id) => String(id) === String(company._id));
+      if (!allowed) {
+        throw new AppError(403, 'FORBIDDEN', 'You can only edit records you entered or are assigned to');
+      }
+    }
 
     const body = parseZod(companySchema.partial(), req.body);
     const oldVal = { name: company.name, primaryPhone: company.primaryPhone, email: company.email, currentStatus: company.currentStatus };

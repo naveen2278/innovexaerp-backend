@@ -145,11 +145,17 @@ const FIELD_DEFINITIONS = [
       ['MANUAL', 'Manual Entry', '#3b82f6', true, true],
       ['EXCEL_UPLOAD', 'Excel Upload', '#10b981', true],
       ['CSV_UPLOAD', 'CSV Upload', '#06b6d4', true],
+      ['BULK_UPLOAD', 'Bulk Upload', '#8b5cf6'],
+      ['GOOGLE_MAPS', 'Google Maps', '#ea4335'],
+      ['JUSTDIAL', 'JustDial', '#f97316'],
+      ['INDIAMART', 'IndiaMART', '#0ea5e9'],
+      ['LINKEDIN', 'LinkedIn / Social Media', '#2563eb'],
+      ['WEBSITE_SCRAPE', 'Web / Directory Research', '#14b8a6'],
       ['EXTERNAL_DATA', 'External Data Collection', '#f59e0b'],
-      ['TELECALLING_EMP', 'Telecalling Employee', '#6366f1'],
-      ['MARKETING_EMP', 'Marketing Employee', '#8b5cf6'],
       ['ONLINE_FORM', 'Online Form', '#ec4899'],
       ['REFERENCE', 'Reference Collection', '#14b8a6', true],
+      ['TELECALLING_EMP', 'Telecalling Employee', '#6366f1'],
+      ['MARKETING_EMP', 'Marketing Employee', '#8b5cf6'],
     ],
   },
   {
@@ -253,13 +259,23 @@ const FIELD_DEFINITIONS = [
 
 export async function runSeed({ skipIfSeeded = false } = {}) {
   if (skipIfSeeded) {
-    const [roleCount, permCount, fieldCount, adminExists] = await Promise.all([
+    const srcFieldDef = FIELD_DEFINITIONS.find((f) => f.key === 'data_source');
+    const [roleCount, permCount, fieldCount, adminExists, dataEntryImportPerm, dataSourceOptCount] = await Promise.all([
       Role.countDocuments(),
       Permission.countDocuments(),
       CustomField.countDocuments(),
       User.exists({ username: ENV.seedAdminUsername.toLowerCase() }),
+      RolePermission.exists({ roleCode: ROLES.DATA_ENTRY, module: 'databank', action: 'import', allowed: true }),
+      CustomFieldOption.countDocuments({ fieldKey: 'data_source' }),
     ]);
-    if (roleCount >= 4 && permCount >= MODULES.length * ACTIONS.length && fieldCount >= FIELD_DEFINITIONS.length && adminExists) {
+    if (
+      roleCount >= 4 &&
+      permCount >= MODULES.length * ACTIONS.length &&
+      fieldCount >= FIELD_DEFINITIONS.length &&
+      adminExists &&
+      dataEntryImportPerm &&
+      dataSourceOptCount >= (srcFieldDef?.options?.length || 8)
+    ) {
       console.log('[seed] Database already initialized (fast start).');
       return;
     }

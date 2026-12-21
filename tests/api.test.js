@@ -406,5 +406,46 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
     const tempList = await admin.req('GET', '/api/employees?employmentType=TEMPORARY');
     assert.equal(tempList.status, 200);
     assert.ok(tempList.data.data.some((e) => e.employeeCode === deEmpRes.data.data.employeeCode));
+
+    // DATA_ENTRY dashboard, multi-source manual entry, scoped counts, edit, and bulk CSV upload
+    const deDashEmpty = await tempClient.req('GET', '/api/data-bank/dashboard');
+    assert.equal(deDashEmpty.status, 200);
+    assert.equal(deDashEmpty.data.data.cards.totalEntered, 0);
+
+    const deListEmpty = await tempClient.req('GET', '/api/data-bank');
+    assert.equal(deListEmpty.status, 200);
+    assert.equal(deListEmpty.data.meta.counts.database, 0);
+
+    const deCreateRes = await tempClient.req('POST', '/api/data-bank', {
+      name: 'Maps Lead Co',
+      contactPerson: 'Karthik',
+      primaryPhone: '9884011223',
+      dataSource: 'GOOGLE_MAPS',
+      country: 'India',
+      state: 'Tamil Nadu',
+      district: 'Chennai',
+    });
+    assert.equal(deCreateRes.status, 201);
+    assert.equal(deCreateRes.data.data.dataSource, 'GOOGLE_MAPS');
+
+    const deEditRes = await tempClient.req('PATCH', `/api/data-bank/${deCreateRes.data.data.id}`, {
+      city: 'Adyar',
+    });
+    assert.equal(deEditRes.status, 200);
+
+    const csvFd = new FormData();
+    csvFd.append(
+      'file',
+      new Blob(['Company Name,Mobile No,City\nIndiaMART Vendor,9884022334,Coimbatore\n'], { type: 'text/csv' }),
+      'vendors.csv'
+    );
+    csvFd.append('dataSource', 'INDIAMART');
+    const deImportRes = await tempClient.req('POST', '/api/data-bank/import', csvFd, true);
+    assert.equal(deImportRes.status, 201);
+    assert.equal(deImportRes.data.data.summary.importedCount, 1);
+
+    const deDashFinal = await tempClient.req('GET', '/api/data-bank/dashboard');
+    assert.equal(deDashFinal.status, 200);
+    assert.equal(deDashFinal.data.data.cards.totalEntered, 2);
   });
 });
