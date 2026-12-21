@@ -316,6 +316,8 @@ describe('DATA BANK ERP End-to-End API Verification', () => {
     assert.equal(regRes.status, 201);
     assert.match(regRes.data.data.jobRequest.requestCode, /^JR-\d{4}$/);
     assert.equal(regRes.data.data.jobRequest.postalCode, '600020');
+    assert.ok(regRes.data.data.emailDelivery);
+    assert.equal(regRes.data.data.emailDelivery.to, 'arun.de@example.com');
 
     const pinRes = await pub.req('GET', '/api/locations/pincode/600020');
     assert.equal(pinRes.status, 200);

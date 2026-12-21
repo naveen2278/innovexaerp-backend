@@ -8,7 +8,7 @@ import { AppError, asyncHandler, ok, parseZod } from '../utils/response.js';
 import { nextCode, nextSequence, syncTableMaxSequence } from '../utils/sequences.js';
 import { normalizeEmail, normalizePhone, parsePagination } from '../utils/normalize.js';
 import { logActivity, notifySuperAdmins } from '../utils/audit.js';
-import { sendEmployeeWelcomeEmail } from '../utils/mailer.js';
+import { sendEmployeeWelcomeEmail, sendJobRegistrationEmail } from '../utils/mailer.js';
 
 const router = Router();
 
@@ -76,18 +76,38 @@ router.post(
       recordId: doc._id,
     });
 
+    const emailDelivery = await sendJobRegistrationEmail({
+      fullName: doc.fullName,
+      requestCode: doc.requestCode,
+      email: doc.email,
+      mobile: doc.mobile,
+      city: doc.city,
+      district: doc.district,
+      state: doc.state,
+      country: doc.country,
+      postalCode: doc.postalCode,
+    });
+
     await logActivity({
       req,
       action: 'CREATE',
       module: 'job_requests',
       recordId: doc._id,
-      description: `New registration submitted: ${doc.requestCode} (${doc.fullName})`,
+      description: `New registration submitted: ${doc.requestCode} (${doc.fullName}) — Confirmation mail ${
+        emailDelivery.sent ? 'sent' : emailDelivery.mode
+      } to ${doc.email}`,
     });
 
     return ok(
       res,
       {
         jobRequest: { ...doc.toObject(), id: doc._id },
+        emailDelivery: {
+          sent: emailDelivery.sent,
+          mode: emailDelivery.mode,
+          to: emailDelivery.to,
+          message: emailDelivery.message,
+        },
         message: `Registration submitted (${doc.requestCode}). Sent to Admin Job Request queue.`,
       },
       null,

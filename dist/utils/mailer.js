@@ -105,14 +105,80 @@ export function buildWelcomeEmailContent({
   return { from: FIXED_SENDER_EMAIL, to: email, subject, text, html, mailtoUrl, gmailUrl };
 }
 
-export async function sendEmployeeWelcomeEmail(payload) {
-  const emailData = buildWelcomeEmailContent(payload);
+export function buildJobRegistrationEmailContent({
+  fullName,
+  requestCode,
+  email,
+  mobile,
+  city = '',
+  district = '',
+  state = '',
+  country = 'India',
+  postalCode = '',
+}) {
+  const locationText = [city, district, state, country, postalCode ? `PIN ${postalCode}` : '']
+    .filter(Boolean)
+    .join(', ');
+  const subject = `Innovexa — Data Entry Job Registration Received (${requestCode})`;
 
+  const text = [
+    `Dear ${fullName},`,
+    '',
+    `You have successfully registered for the Data Entry job at Innovexa.`,
+    `Please wait for some time — our team is reviewing your application and will get back to you shortly.`,
+    '',
+    `Registration Details:`,
+    `- Request ID: ${requestCode}`,
+    `- Applied Role: Data Entry`,
+    `- Email: ${email}`,
+    `- Mobile: ${mobile}`,
+    ...(locationText ? [`- Location: ${locationText}`] : []),
+    '',
+    `Once your application is approved by our team, you will receive another email with your Employee ID, Username, and Temporary Password.`,
+    '',
+    `Best regards,`,
+    `Innovexa — DATA BANK Administration`,
+    `${FIXED_SENDER_EMAIL}`,
+  ].join('\n');
+
+  const html = `
+  <div style="font-family:Poppins,Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:14px;color:#0f172a;">
+    <div style="background:linear-gradient(135deg,#2563eb,#7c3aed);padding:22px 24px;border-radius:12px;color:#ffffff;">
+      <h2 style="margin:0;font-size:20px;letter-spacing:.03em;">Innovexa — Job Registration</h2>
+      <p style="margin:4px 0 0;font-size:13px;opacity:.9;">Data Entry Application Confirmation</p>
+    </div>
+    <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:22px 24px;margin-top:16px;">
+      <p style="margin:0 0 12px;font-size:15px;">Dear <strong>${escapeHtml(fullName)}</strong>,</p>
+      <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;">
+        You have registered for the <strong>Data Entry</strong> job at <strong>Innovexa</strong>. Please wait for some time — our team is reviewing your application and will get back to you shortly.
+      </p>
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:18px;">
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;width:40%;">Request ID</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;">${escapeHtml(requestCode)}</td></tr>
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Applied Role</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">Data Entry</td></tr>
+        <tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Mobile</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;">${escapeHtml(mobile)}</td></tr>
+        ${locationText ? `<tr><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;">Location</td><td style="padding:7px 10px;border-bottom:1px solid #e2e8f0;">${escapeHtml(locationText)}</td></tr>` : ''}
+      </table>
+      <div style="background:#f1f5f9;border-left:4px solid #7c3aed;border-radius:8px;padding:12px 15px;font-size:13px;color:#475569;line-height:1.5;">
+        Once approved by Admin, you will receive your <strong>Employee ID</strong>, <strong>Username</strong>, and <strong>Temporary Password</strong> by email.
+      </div>
+    </div>
+    <p style="margin:14px 0 0;font-size:12px;color:#64748b;text-align:center;">
+      Sent from ${FIXED_SENDER_EMAIL} · Innovexa DATA BANK ERP
+    </p>
+  </div>`;
+
+  const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+
+  return { from: FIXED_SENDER_EMAIL, to: email, subject, text, html, mailtoUrl, gmailUrl };
+}
+
+async function deliverEmail(emailData, { successMessage, fallbackMessage }) {
   if (!ENV.smtpPass) {
     return {
       sent: false,
       mode: 'smtp_not_configured',
-      message: 'Employee saved. Add your Gmail App Password (SMTP_PASS) in erp-backend/.env to send emails automatically from innovexa.in@gmail.com.',
+      message: fallbackMessage,
       ...emailData,
     };
   }
@@ -140,15 +206,31 @@ export async function sendEmployeeWelcomeEmail(payload) {
       sent: true,
       mode: 'smtp',
       messageId: info.messageId,
-      message: `Welcome email sent from ${FIXED_SENDER_EMAIL} to ${emailData.to}.`,
+      message: successMessage,
       ...emailData,
     };
   } catch (err) {
     return {
       sent: false,
       mode: 'smtp_error',
-      message: `Employee saved, but email delivery failed: ${err.message}`,
+      message: `Email delivery failed: ${err.message}`,
       ...emailData,
     };
   }
+}
+
+export async function sendJobRegistrationEmail(payload) {
+  const emailData = buildJobRegistrationEmailContent(payload);
+  return deliverEmail(emailData, {
+    successMessage: `Registration confirmation email sent from ${FIXED_SENDER_EMAIL} to ${emailData.to}.`,
+    fallbackMessage: 'Registration saved. Configure SMTP_PASS in backend/.env to send confirmation emails automatically.',
+  });
+}
+
+export async function sendEmployeeWelcomeEmail(payload) {
+  const emailData = buildWelcomeEmailContent(payload);
+  return deliverEmail(emailData, {
+    successMessage: `Welcome email sent from ${FIXED_SENDER_EMAIL} to ${emailData.to}.`,
+    fallbackMessage: 'Employee saved. Add your Gmail App Password (SMTP_PASS) in backend/.env to send emails automatically from innovexa.in@gmail.com.',
+  });
 }
